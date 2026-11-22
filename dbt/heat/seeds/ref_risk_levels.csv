@@ -1,0 +1,5 @@
+risk_level_key,risk_level,lower_c,upper_c,is_legal_threshold,recommended_action,colour_hex
+1,Low,-99,28,false,Normal precautions,#2E7D32
+2,Caution,28,30,false,Extra water and rest breaks,#F9A825
+3,High,30,32.1,false,Limit heavy work and plan shifts,#EF6C00
+4,Stop work,32.1,99,true,Stop outdoor work (Ministerial Decision 17/2021),#C62828
