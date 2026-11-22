@@ -113,7 +113,7 @@ def fetch_wikipedia_coords(titles: list[str]) -> dict:
     for i in range(0, len(titles), 20):
         batch = titles[i:i + 20]
         r = requests.get(WIKI_API, headers=HEADERS, timeout=60, params={
-            "action": "query", "prop": "coordinates|info", "inprop": "url", "redirects": 1,
+            "action": "query", "prop": "coordinates|info", "inprop": "url", "redirects": 1, "colimit": "max",
             "format": "json", "titles": "|".join(batch)})
         r.raise_for_status()
         q = r.json().get("query", {})

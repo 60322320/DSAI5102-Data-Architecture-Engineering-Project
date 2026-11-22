@@ -1,8 +1,8 @@
 """heat_backfill: load hourly weather history into the lake (run manually).
 
-Steps so far (Phase 2): prepare lake -> build cited locations -> select points ->
-extract the archive per point (one mapped task per point, looping over years) -> audit.
-Spark, warehouse load and SQL steps are appended in later phases.
+Steps: prepare lake -> build cited locations -> select points -> extract the archive per
+point (one mapped task per point, looping over years) -> audit -> Spark bronze->silver ->
+Spark silver->gold (WBGT, risk, ban flags). Warehouse load and SQL steps follow (Phase 4).
 
 Parameters let the same DAG run a thin slice (e.g. point_ids=S07, 2024..2024) or the
 full history (ALL, 1980..current year). Completed years already in bronze are skipped,
@@ -13,6 +13,7 @@ from datetime import date
 import pendulum
 from airflow.decorators import dag, task
 from airflow.models.param import Param
+from airflow.operators.bash import BashOperator
 from airflow.operators.python import get_current_context
 
 from ingestion import openmeteo
@@ -82,9 +83,17 @@ def heat_backfill():
         write_audit(get_current_context(), "extract_archive", rows_out=hours, detail=detail)
         return detail
 
+    spark_args = ("--source archive --point-ids '{{ params.point_ids }}' "
+                  "--start-year {{ params.start_year }} --end-year {{ params.end_year }} "
+                  "--run-id '{{ run_id }}' --dag-id '{{ dag.dag_id }}' --logical-date {{ ds }}")
+    spark_silver = BashOperator(task_id="spark_bronze_to_silver",
+                                bash_command="cd /opt/project && python -m spark.bronze_to_silver " + spark_args)
+    spark_gold = BashOperator(task_id="spark_silver_to_gold",
+                              bash_command="cd /opt/project && python -m spark.silver_to_gold " + spark_args)
+
     locs = build_locations()
     prepare_lake() >> locs
-    audit_extract(extract_archive.expand(point=select_points(locs)))
+    audit_extract(extract_archive.expand(point=select_points(locs))) >> spark_silver >> spark_gold
 
 
 heat_backfill()

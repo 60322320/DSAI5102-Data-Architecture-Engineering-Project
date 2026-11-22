@@ -1,10 +1,11 @@
 """heat_daily: refresh the 7-day forecast every morning (04:00 Doha time).
 
-Steps so far (Phase 2): prepare lake -> read locations -> extract forecast per point ->
-audit. The archive top-up, Spark, load and SQL steps are appended in later phases.
+Steps: prepare lake -> read locations -> extract forecast per point -> audit ->
+Spark bronze->silver -> Spark silver->gold. Archive top-up, load and SQL follow (Phases 4-5).
 """
 import pendulum
 from airflow.decorators import dag, task
+from airflow.operators.bash import BashOperator
 from airflow.operators.python import get_current_context
 
 
@@ -53,7 +54,14 @@ def heat_daily():
         write_audit(ctx, "extract_forecast", rows_out=sum(r["hours"] for r in results),
                     detail={"points": len(results), "issue_date": _issue_date(ctx)})
 
-    audit_forecast(extract_forecast.expand(point=load_points(prepare_lake())))
+    spark_args = ("--source forecast --issue-date {{ data_interval_end.in_timezone('Asia/Qatar').to_date_string() }} "
+                  "--run-id '{{ run_id }}' --dag-id '{{ dag.dag_id }}' --logical-date {{ ds }}")
+    spark_silver = BashOperator(task_id="spark_bronze_to_silver",
+                                bash_command="cd /opt/project && python -m spark.bronze_to_silver " + spark_args)
+    spark_gold = BashOperator(task_id="spark_silver_to_gold",
+                              bash_command="cd /opt/project && python -m spark.silver_to_gold " + spark_args)
+
+    audit_forecast(extract_forecast.expand(point=load_points(prepare_lake()))) >> spark_silver >> spark_gold
 
 
 heat_daily()
