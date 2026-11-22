@@ -1,0 +1,7 @@
+# Versions are resolved by the Airflow constraints file (see Dockerfile).
+pyspark<4          # Spark 3.5.x bundles Hadoop 3.3.4, matching the baked-in hadoop-aws jar
+boto3              # MinIO / S3 uploads from ingestion tasks
+requests
+pandas
+pyarrow
+pytest

@@ -1,0 +1,15 @@
+site_id,name,sector,wiki_title,fallback_lat,fallback_lon,fallback_source,fallback_url
+S01,Ras Laffan Industrial City,energy (LNG and gas processing),Ras Laffan Industrial City,25.85750,51.53889,Wikipedia infobox,https://en.wikipedia.org/wiki/Ras_Laffan_Industrial_City
+S02,Mesaieed Industrial Area,energy and heavy industry,Mesaieed Industrial City,24.98917,51.58000,Wikipedia infobox,https://en.wikipedia.org/wiki/Mesaieed_Industrial_City
+S03,Dukhan,energy (onshore oil fields),Dukhan,25.42485,50.78227,Countries-States-Cities database (ODbL),https://github.com/dr5hn/countries-states-cities-database
+S04,Doha Industrial Area,construction and industry,Industrial Area (Doha),25.16750,51.43944,Wikipedia infobox,https://en.wikipedia.org/wiki/Industrial_Area_(Doha)
+S05,Hamad Port,port and logistics,Hamad Port,25.02950,51.62450,UN/LOCODE QAHMD port record (MarineLink),https://ports.marinelink.com/ports/port/hamad
+S06,Lusail,construction,Lusail,25.41750,51.50750,Wikipedia infobox,https://en.wikipedia.org/wiki/Lusail
+S07,Doha,urban,Doha,25.28545,51.53096,Countries-States-Cities database (ODbL),https://github.com/dr5hn/countries-states-cities-database
+S08,Al Khor,urban,Al Khor,25.68389,51.50583,Countries-States-Cities database (ODbL),https://github.com/dr5hn/countries-states-cities-database
+S09,Al Wakrah,urban,Al Wakrah,25.17151,51.60337,Countries-States-Cities database (ODbL),https://github.com/dr5hn/countries-states-cities-database
+S10,Al Rayyan,urban,Al Rayyan,25.29194,51.42444,Countries-States-Cities database (ODbL),https://github.com/dr5hn/countries-states-cities-database
+S11,Umm Salal Mohammed,urban,Umm Salal Mohammed,25.41524,51.40647,Countries-States-Cities database (ODbL),https://github.com/dr5hn/countries-states-cities-database
+S12,Al Shahaniya,inland town,Al-Shahaniya,25.37088,51.22264,Countries-States-Cities database (ODbL),https://github.com/dr5hn/countries-states-cities-database
+S13,Madinat ash Shamal,northern town,Madinat ash Shamal,26.12933,51.20090,Countries-States-Cities database (ODbL),https://github.com/dr5hn/countries-states-cities-database
+S14,Umm Bab,industry (cement),Umm Bab,25.21417,50.80722,Countries-States-Cities database (ODbL),https://github.com/dr5hn/countries-states-cities-database

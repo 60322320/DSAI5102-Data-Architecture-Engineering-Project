@@ -3,9 +3,6 @@ __pycache__/
 *.pyc
 .venv/
 venv/
-dbt/heat/target/
-dbt/heat/dbt_packages/
-dbt/heat/logs/
 airflow/logs/
 data/
 *.pbix.bak
