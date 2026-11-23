@@ -1,11 +1,14 @@
 """heat_daily: refresh the 7-day forecast every morning (04:00 Doha time).
 
 Steps: prepare lake -> read locations -> extract forecast per point -> audit ->
-Spark bronze->silver -> Spark silver->gold. Archive top-up, load and SQL follow (Phases 4-5).
+Spark bronze->silver -> Spark silver->gold -> Spark load to staging -> SQL core tables ->
+dimensions -> forecast facts -> data-quality checks -> marts refresh.
 """
 import pendulum
+from dq_checks import FORECAST_CHECKS
 from airflow.decorators import dag, task
 from airflow.operators.bash import BashOperator
+from airflow.providers.common.sql.operators.sql import SQLCheckOperator, SQLExecuteQueryOperator
 from airflow.operators.python import get_current_context
 
 
@@ -21,6 +24,7 @@ def _issue_date(context) -> str:
     max_active_runs=1,
     default_args={"retries": 2, "retry_delay": pendulum.duration(minutes=5)},
     tags=["heat", "daily"],
+    template_searchpath=["/opt/project/sql"],
     doc_md=__doc__,
 )
 def heat_daily():
@@ -61,7 +65,16 @@ def heat_daily():
     spark_gold = BashOperator(task_id="spark_silver_to_gold",
                               bash_command="cd /opt/project && python -m spark.silver_to_gold " + spark_args)
 
+    spark_load = BashOperator(task_id="spark_load_staging",
+                              bash_command="cd /opt/project && python -m spark.load_warehouse " + spark_args)
+    core_tables = SQLExecuteQueryOperator(task_id="sql_core_tables", conn_id="heatdw", sql="warehouse/01_core_tables.sql", autocommit=True)
+    dimensions = SQLExecuteQueryOperator(task_id="sql_dimensions", conn_id="heatdw", sql="warehouse/02_dimensions.sql", autocommit=True)
+    facts = SQLExecuteQueryOperator(task_id="sql_facts_forecast", conn_id="heatdw", sql="warehouse/03_facts_forecast.sql", autocommit=True)
+    marts = SQLExecuteQueryOperator(task_id="sql_marts", conn_id="heatdw", sql="warehouse/04_marts.sql", autocommit=True)
+    checks = [SQLCheckOperator(task_id=name, conn_id="heatdw", sql=q) for name, q in FORECAST_CHECKS.items()]
+
     audit_forecast(extract_forecast.expand(point=load_points(prepare_lake()))) >> spark_silver >> spark_gold
+    spark_gold >> spark_load >> core_tables >> dimensions >> facts >> checks >> marts
 
 
 heat_daily()

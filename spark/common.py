@@ -26,6 +26,8 @@ def get_spark(app_name: str, driver_memory: str = "4g") -> SparkSession:
         .config("spark.jars", jars)
         .config("spark.driver.memory", driver_memory)
         .config("spark.sql.session.timeZone", "UTC")
+        # single machine: fewer, larger shuffle partitions than the cluster default of 200
+        .config("spark.sql.shuffle.partitions", "32")
         # Overwrite only the partitions a run writes -> re-runs are idempotent
         .config("spark.sql.sources.partitionOverwriteMode", "dynamic")
         # MinIO through the S3A connector

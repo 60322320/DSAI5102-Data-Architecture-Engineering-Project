@@ -108,12 +108,12 @@ def run_archive(spark, a, rules, levels):
     gold = add_gold_columns(silver, rules, levels).cache()
     hourly_out = gold.filter(F.col("year").between(a.start_year, a.end_year))
     n_hourly = hourly_out.count()
-    hourly_out.write.mode("overwrite").partitionBy("point_id", "year").parquet(lake_path("gold", "hourly_risk"))
+    hourly_out.repartition("point_id", "year").write.mode("overwrite").partitionBy("point_id", "year").parquet(lake_path("gold", "hourly_risk"))
     d = daily(gold).filter(F.col("local_year").between(a.start_year, a.end_year))
     # a day is complete only with 24 hours; partial edge days (outside loaded data) are flagged
     d = d.withColumn("complete_day", F.col("hours") == 24)
     n_daily = d.count()
-    d.write.mode("overwrite").partitionBy("point_id", "local_year").parquet(lake_path("gold", "daily_risk"))
+    d.repartition("point_id", "local_year").write.mode("overwrite").partitionBy("point_id", "local_year").parquet(lake_path("gold", "daily_risk"))
     stop = gold.filter(F.col("year").between(a.start_year, a.end_year)).agg(
         F.sum(F.col("stop_work").cast("int")).alias("s"),
         F.sum(F.col("hazard_outside_ban_r2021").cast("int")).alias("o"),
@@ -128,7 +128,7 @@ def run_forecast(spark, a, rules, levels):
     silver = ids_filter(silver.filter(F.col("issue_date") == a.issue_date), a.point_ids)
     gold = add_gold_columns(silver, rules, levels)
     n = gold.count()
-    gold.write.mode("overwrite").partitionBy("issue_date", "point_id").parquet(lake_path("gold", "forecast_risk"))
+    gold.repartition("issue_date", "point_id").write.mode("overwrite").partitionBy("issue_date", "point_id").parquet(lake_path("gold", "forecast_risk"))
     s = gold.agg(F.sum(F.col("stop_work").cast("int")).alias("s")).first()["s"]
     return {"rows_in": n, "rows_out": n, "forecast_stop_work_hours": s, "qc_excluded": 0}
 

@@ -2,7 +2,9 @@
 
 Steps: prepare lake -> build cited locations -> select points -> extract the archive per
 point (one mapped task per point, looping over years) -> audit -> Spark bronze->silver ->
-Spark silver->gold (WBGT, risk, ban flags). Warehouse load and SQL steps follow (Phase 4).
+Spark silver->gold (WBGT, risk, ban flags) -> Spark load to Postgres staging ->
+SQL: core tables -> dimensions -> facts (scoped delete+insert) -> data-quality checks ->
+materialized views (marts) for Power BI.
 
 Parameters let the same DAG run a thin slice (e.g. point_ids=S07, 2024..2024) or the
 full history (ALL, 1980..current year). Completed years already in bronze are skipped,
@@ -14,8 +16,10 @@ import pendulum
 from airflow.decorators import dag, task
 from airflow.models.param import Param
 from airflow.operators.bash import BashOperator
+from airflow.providers.common.sql.operators.sql import SQLCheckOperator, SQLExecuteQueryOperator
 from airflow.operators.python import get_current_context
 
+from dq_checks import ARCHIVE_CHECKS
 from ingestion import openmeteo
 
 PARALLEL = 8 if openmeteo.PAID else 2
@@ -28,6 +32,7 @@ PARALLEL = 8 if openmeteo.PAID else 2
     catchup=False,
     max_active_runs=1,
     tags=["heat", "backfill"],
+    template_searchpath=["/opt/project/sql"],
     doc_md=__doc__,
     params={
         "start_year": Param(1980, type="integer", minimum=1940),
@@ -91,9 +96,18 @@ def heat_backfill():
     spark_gold = BashOperator(task_id="spark_silver_to_gold",
                               bash_command="cd /opt/project && python -m spark.silver_to_gold " + spark_args)
 
+    spark_load = BashOperator(task_id="spark_load_staging",
+                              bash_command="cd /opt/project && python -m spark.load_warehouse " + spark_args)
+    core_tables = SQLExecuteQueryOperator(task_id="sql_core_tables", conn_id="heatdw", sql="warehouse/01_core_tables.sql", autocommit=True)
+    dimensions = SQLExecuteQueryOperator(task_id="sql_dimensions", conn_id="heatdw", sql="warehouse/02_dimensions.sql", autocommit=True)
+    facts = SQLExecuteQueryOperator(task_id="sql_facts_archive", conn_id="heatdw", sql="warehouse/03_facts_archive.sql", autocommit=True)
+    marts = SQLExecuteQueryOperator(task_id="sql_marts", conn_id="heatdw", sql="warehouse/04_marts.sql", autocommit=True)
+    checks = [SQLCheckOperator(task_id=name, conn_id="heatdw", sql=q) for name, q in ARCHIVE_CHECKS.items()]
+
     locs = build_locations()
     prepare_lake() >> locs
     audit_extract(extract_archive.expand(point=select_points(locs))) >> spark_silver >> spark_gold
+    spark_gold >> spark_load >> core_tables >> dimensions >> facts >> checks >> marts
 
 
 heat_backfill()

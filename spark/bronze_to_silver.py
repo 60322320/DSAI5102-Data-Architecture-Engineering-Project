@@ -68,7 +68,7 @@ def run_archive(spark, a):
         F.count("*").alias("hours"),
         ((F.unix_timestamp(F.max("ts_utc")) - F.unix_timestamp(F.min("ts_utc"))) / 3600 + 1).alias("expected"))
     gaps = span.filter(F.col("hours") < F.col("expected")).count()
-    silver.write.mode("overwrite").partitionBy("point_id", "year").parquet(lake_path("silver", "archive_hourly"))
+    silver.repartition("point_id", "year").write.mode("overwrite").partitionBy("point_id", "year").parquet(lake_path("silver", "archive_hourly"))
     return {"rows_in": n_in, "duplicates_removed": n_in - n_out, "rows_out": n_out,
             "qc_flagged": n_bad, "point_years_with_gaps": gaps}
 
@@ -81,7 +81,7 @@ def run_forecast(spark, a):
     n_in = rows.count()
     silver = add_qc(rows.dropDuplicates(["point_id", "ts_utc"])).withColumn("source", F.lit("forecast"))
     n_out, n_bad = silver.count(), silver.filter(~F.col("qc_ok")).count()
-    silver.write.mode("overwrite").partitionBy("issue_date", "point_id").parquet(lake_path("silver", "forecast_hourly"))
+    silver.repartition("issue_date", "point_id").write.mode("overwrite").partitionBy("issue_date", "point_id").parquet(lake_path("silver", "forecast_hourly"))
     return {"rows_in": n_in, "duplicates_removed": n_in - n_out, "rows_out": n_out, "qc_flagged": n_bad}
 
 

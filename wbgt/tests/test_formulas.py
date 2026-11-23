@@ -22,9 +22,16 @@ def test_stull_published_example():
     assert wet_bulb_stull(20, 50) == pytest.approx(13.7, abs=0.05)
 
 
-def test_day_vs_night_switch():
-    assert wbgt(38, 60, 500) == pytest.approx(wbgt_daytime(38, 60))
+def test_primary_wbgt_is_shade_formula():
+    # primary measure ignores radiation (conservative lower bound)
+    assert wbgt(38, 60, 500) == pytest.approx(wbgt_shade(38, 60))
     assert wbgt(38, 60, 0) == pytest.approx(wbgt_shade(38, 60))
+
+
+def test_primary_wbgt_never_exceeds_air_temperature():
+    for t in (5, 25, 35, 45):
+        for rh in (5, 40, 80, 100):
+            assert wbgt(t, rh) <= t + 1e-9
 
 
 def test_wet_bulb_below_air_temperature():
