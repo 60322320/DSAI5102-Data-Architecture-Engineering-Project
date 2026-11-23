@@ -1,0 +1,18 @@
+{
+  "name": "Qatar Heat Risk",
+  "dataColors": ["#C62828", "#EF6C00", "#F9A825", "#2E7D32", "#1565C0", "#6A1B9A", "#00838F", "#5D4037"],
+  "background": "#FFFFFF",
+  "foreground": "#212121",
+  "tableAccent": "#C62828",
+  "good": "#2E7D32",
+  "neutral": "#F9A825",
+  "bad": "#C62828",
+  "maximum": "#C62828",
+  "center": "#F9A825",
+  "minimum": "#FFFDE7",
+  "textClasses": {
+    "title": {"fontFace": "Segoe UI Semibold", "fontSize": 14, "color": "#212121"},
+    "label": {"fontFace": "Segoe UI", "fontSize": 10, "color": "#424242"},
+    "callout": {"fontFace": "Segoe UI Semibold", "fontSize": 28, "color": "#C62828"}
+  }
+}

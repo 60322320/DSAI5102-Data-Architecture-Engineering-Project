@@ -1,9 +1,11 @@
 -- Marts: one materialized view per analytical question, rebuilt after every load
 -- (DROP + CREATE keeps definitions in sync with this file; default privileges re-grant
--- SELECT to the read-only BI role). Power BI imports these.
+-- SELECT to the read-only BI role). Power BI's PostgreSQL connector does not list
+-- materialized views, so each one is exposed through a plain view without the mv_
+-- prefix (bottom of this file); Power BI imports those.
 
 -- Q1/Q2: stop-work hours per location and year, inside vs outside each rule's fixed ban
-DROP MATERIALIZED VIEW IF EXISTS marts.mv_coverage_gap_yearly;
+DROP MATERIALIZED VIEW IF EXISTS marts.mv_coverage_gap_yearly CASCADE;
 CREATE MATERIALIZED VIEW marts.mv_coverage_gap_yearly AS
 SELECT l.point_id, l.name, l.point_type, l.sector, l.municipality, l.coastal_inland,
        d.local_year,
@@ -21,7 +23,7 @@ JOIN core.dim_location l USING (location_key)
 GROUP BY l.point_id, l.name, l.point_type, l.sector, l.municipality, l.coastal_inland, d.local_year;
 
 -- Q1/Q2: when in the day and year the hazard occurs (average stop-work hours per year)
-DROP MATERIALIZED VIEW IF EXISTS marts.mv_hour_month_profile;
+DROP MATERIALIZED VIEW IF EXISTS marts.mv_hour_month_profile CASCADE;
 CREATE MATERIALIZED VIEW marts.mv_hour_month_profile AS
 WITH years AS (
     SELECT location_key, count(DISTINCT local_year) AS n_years FROM core.fact_daily_risk
@@ -39,7 +41,7 @@ JOIN years y USING (location_key)
 GROUP BY l.point_id, l.name, l.point_type, l.municipality, t.month, t.month_name, t.local_hour;
 
 -- Q4: how much of the stop-work hazard each rule's fixed window covers, per year
-DROP MATERIALIZED VIEW IF EXISTS marts.mv_rule_comparison;
+DROP MATERIALIZED VIEW IF EXISTS marts.mv_rule_comparison CASCADE;
 CREATE MATERIALIZED VIEW marts.mv_rule_comparison AS
 SELECT d.local_year, l.point_type,
        sum(d.stop_work_hours)                                                           AS stop_work_hours,
@@ -52,8 +54,8 @@ JOIN core.dim_location l USING (location_key)
 GROUP BY d.local_year, l.point_type;
 
 -- Q3: WBGT distribution per decade (May-Oct hours, 1 C bins) ...
-DROP MATERIALIZED VIEW IF EXISTS marts.mv_decade_psi;
-DROP MATERIALIZED VIEW IF EXISTS marts.mv_decade_shift;
+DROP MATERIALIZED VIEW IF EXISTS marts.mv_decade_psi CASCADE;
+DROP MATERIALIZED VIEW IF EXISTS marts.mv_decade_shift CASCADE;
 CREATE MATERIALIZED VIEW marts.mv_decade_shift AS
 WITH h AS (
     SELECT f.location_key, t.decade, least(greatest(floor(f.wbgt_c), 15), 40)::int AS wbgt_bin_c
@@ -88,7 +90,7 @@ SELECT point_id, name, point_type, decade,
 FROM pairs GROUP BY point_id, name, point_type, decade;
 
 -- Q5: latest 7-day forecast, hourly, per location
-DROP MATERIALIZED VIEW IF EXISTS marts.mv_forecast_next7;
+DROP MATERIALIZED VIEW IF EXISTS marts.mv_forecast_next7 CASCADE;
 CREATE MATERIALIZED VIEW marts.mv_forecast_next7 AS
 SELECT l.point_id, l.name, l.point_type, l.municipality, f.issue_date,
        t.ts_local, t.local_date, t.local_hour, f.temp_c, f.rh_pct, f.wbgt_c,
@@ -103,3 +105,11 @@ WHERE f.issue_date = (SELECT max(issue_date) FROM core.fact_forecast_risk);
 CREATE OR REPLACE VIEW marts.v_pipeline_health AS
 SELECT run_id, dag_id, task_id, logical_date, rows_in, rows_out, rows_rejected, status, detail, finished_at
 FROM audit.pipeline_runs;
+
+-- Plain views over the materialized views (what Power BI connects to)
+CREATE OR REPLACE VIEW marts.coverage_gap_yearly AS SELECT * FROM marts.mv_coverage_gap_yearly;
+CREATE OR REPLACE VIEW marts.hour_month_profile  AS SELECT * FROM marts.mv_hour_month_profile;
+CREATE OR REPLACE VIEW marts.rule_comparison     AS SELECT * FROM marts.mv_rule_comparison;
+CREATE OR REPLACE VIEW marts.decade_shift        AS SELECT * FROM marts.mv_decade_shift;
+CREATE OR REPLACE VIEW marts.decade_psi          AS SELECT * FROM marts.mv_decade_psi;
+CREATE OR REPLACE VIEW marts.forecast_next7      AS SELECT * FROM marts.mv_forecast_next7;
