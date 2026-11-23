@@ -1,7 +1,7 @@
-"""Phase 1 smoke test: proves every component of the stack works together.
+"""stack_check: proves every component of the stack works together.
 
-Run it once from the Airflow UI after `docker compose up`. All five tasks green =
-Phase 1 done. It also checks the two external APIs the pipeline depends on.
+Run it once from the Airflow UI after `docker compose up`. All tasks green = the stack is ready.
+It also checks the two external APIs the pipeline depends on.
 """
 import io
 import os
@@ -14,14 +14,14 @@ BUCKET = os.environ.get("LAKE_BUCKET", "heat-lake")
 
 
 @dag(
-    dag_id="phase1_smoke_test",
+    dag_id="stack_check",
     schedule=None,
     start_date=pendulum.datetime(2026, 11, 1, tz="Asia/Qatar"),
     catchup=False,
     tags=["setup"],
     doc_md=__doc__,
 )
-def smoke_test():
+def stack_check():
 
     @task
     def check_minio():
@@ -85,4 +85,4 @@ def smoke_test():
     check_wikipedia_coordinates()
 
 
-smoke_test()
+stack_check()

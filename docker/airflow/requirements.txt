@@ -5,3 +5,4 @@ requests
 pandas
 pyarrow
 pytest
+duckdb             # benchmark only: column-store comparison (benchmark/run_benchmark.py)

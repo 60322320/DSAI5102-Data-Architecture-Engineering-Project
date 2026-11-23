@@ -1,8 +1,8 @@
 """Data-quality checks run by Airflow's SQLCheckOperator after each warehouse load.
 
 Each query returns ONE row; the check fails (and stops the DAG before marts are rebuilt)
-if any value in that row is false/zero/null. Results appear in Airflow and, via the
-audit table, on the Power BI pipeline-health page.
+if any value in that row is false/zero/null. Results appear in the Airflow task logs and Grid;
+a failed check marks the whole run as failed (visible on the Power BI pipeline-health page).
 """
 
 ARCHIVE_CHECKS = {

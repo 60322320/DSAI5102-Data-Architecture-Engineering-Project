@@ -31,6 +31,7 @@ x-airflow-common: &airflow-common
     - ./sql:/opt/project/sql
     - ./seeds:/opt/project/seeds
     - ./reference:/opt/project/reference
+    - ./benchmark:/opt/project/benchmark
     - airflow-logs:/opt/airflow/logs      # named volume: keeps logs out of OneDrive
   depends_on: &airflow-depends
     postgres:
