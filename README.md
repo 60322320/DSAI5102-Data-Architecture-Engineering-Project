@@ -12,13 +12,13 @@ DSAI5102 Data Architecture & Engineering, UDST, Fall 2026. Individual project.
 
 | # | Question | Where it is answered |
 |---|---|---|
-| Q1 | **Coverage gap:** how many stop-work hours fall outside the ban? | Power BI pages 1–2 · `marts.coverage_gap_yearly`, `marts.hour_month_profile` |
-| Q2 | **Location:** which sites and municipalities are most exposed? | Page 1 · `marts.coverage_gap_yearly` |
-| Q3 | **Trend:** are dangerous hours increasing, and has the WBGT distribution shifted since the 1980s? | Page 3 · `marts.decade_shift`, `marts.decade_psi` |
-| Q4 | **Rule impact:** how much more does the 2021 rule cover than the 2007 rule? | Page 3 · `marts.rule_comparison` |
-| Q5 | **Outlook:** which hours in the next 7 days exceed the limit? | Page 4 · `marts.forecast_next7` |
+| Q1 | **Coverage gap:** how many stop-work hours fall outside the ban? | Page 1 *The ban gap* · `marts.coverage_gap_yearly`, `marts.hour_month_profile` |
+| Q2 | **Location:** which sites and municipalities are most exposed, coastal or inland? | Page 2 *Where* · `marts.coverage_gap_yearly`, `core.dim_location` |
+| Q3 | **Trend:** are dangerous hours increasing, and has the WBGT distribution shifted since the 1980s? | Page 3 *Trend* · `marts.coverage_gap_yearly`, `marts.decade_shift`, `marts.decade_psi` |
+| Q4 | **Rule impact:** how much more does the 2021 rule cover than the 2007 rule? | Page 1 *The ban gap* · `marts.coverage_gap_yearly` |
+| Q5 | **Outlook:** which hours in the next 7 days exceed the limit? | Page 4 *Next 7 days* · `marts.forecast_next7` |
 
-**Headline results (1980–2026, 28 points):** 46,875 stop-work hours; **36 % fall outside the 2021 ban** (63 % under the old 2007 rule), mostly 16:00–19:00 in July–August and in the second half of September. August alone holds ~70 % of all stop-work hours. The coastal work sites (Lusail, Mesaieed, Hamad Port) are the most exposed; inland Al Shahaniya the least. Stop-work hours per point per year are ~5× higher in 2016–2025 than in the 1980s, and the hourly WBGT distribution has shifted steadily (PSI vs 1980s: 0.03 → 0.21).
+**Headline results (1980–2026, 28 points):** 46,875 stop-work hours; **35.8 % fall outside the 2021 ban**, mostly 16:00–19:00 in July–August and in the second half of September. The 2021 rule covers 64.2 % of the hazard, against 37.2 % under the 2007 rule. August alone holds ~70 % of all stop-work hours. Coastal points face about twice the exposure of inland points (48.6 vs 25.9 hours per point-year); the most exposed sites are Lusail (72.6), Mesaieed (67.6) and Hamad Port (66.5), and inland Al Shahaniya the least (17.4). Stop-work hours per point-year in 2016–2025 are about 5.3× the 1980s level, and the hourly WBGT distribution has shifted every decade (PSI vs 1980s: 0.027 → 0.208).
 
 ## Architecture
 
@@ -28,7 +28,7 @@ DSAI5102 Data Architecture & Engineering, UDST, Fall 2026. Individual project.
 | Data lake | **MinIO** (S3) + Parquet | `bronze/` raw JSON → `silver/` clean Parquet → `gold/` WBGT and risk flags | Keeps immutable raw history; reprocess without calling the API again |
 | Processing | **PySpark** (local mode) | Parse, quality-flag, compute wet bulb, WBGT, risk level and ban flags, daily aggregates | Scalable column transformations; same code would run on a cluster |
 | Warehouse | **PostgreSQL 16** | Staging → star schema (partitioned fact) → materialized views (marts) | Keys, upserts, roles and a server Power BI connects to; see [performance evidence](benchmark/results.md) |
-| Dashboard | **Power BI Desktop** | 5-page report on the marts | Star schema maps directly to its model |
+| Dashboard | **Power BI Desktop** | 5-page report on the marts, one page per question | Star schema maps directly to its model |
 | Reproducibility | **Docker Compose** | Everything except Power BI runs with one command | Same setup on any machine |
 
 **Design principles:** ELT (schema-on-read in the lake, schema-on-write in the warehouse) · idempotent (re-running a period replaces it, never duplicates it) · secrets only in `.env` · least-privilege database roles (`etl_writer` writes, `bi_reader` only reads).
@@ -85,11 +85,11 @@ Unpause **heat_daily** (`make daily-on`). It runs every day at 04:00 Doha time: 
 
 | Page | Answers | Shows |
 |---|---|---|
-| 1. Overview | Q1, Q2 | KPI cards, Qatar municipality map, stop-work hours by site |
-| 2. When is it dangerous? | Q1 | Month × hour heatmap with the 2021 ban window marked |
-| 3. Rules & trend | Q3, Q4 | 2007 vs 2021 rule coverage, yearly trend, decade distribution shift (PSI) |
-| 4. Next 7 days | Q5 | Forecast WBGT vs the 32.1 °C limit, site × day risk matrix |
-| 5. Pipeline health | Engineering | Last run, rows loaded, failed steps, automatic daily runs, audit log |
+| 1. The ban gap | Q1, Q4 | Total stop-work hours, % outside the 2021 ban, coverage of the 2007 vs 2021 rule; hours outside each ban window by year; month × hour heatmap with the 2021 ban window marked |
+| 2. Where | Q2 | Municipality map, stop-work hours per point-year by named site (coastal/inland), coastal vs inland |
+| 3. Trend | Q3 | Stop-work hours per point-year by year with trend line, WBGT distribution 1980s vs 2020s, PSI by decade |
+| 4. Next 7 days | Q5 | Forecast issue date and peak WBGT, hourly forecast vs the 32.1 °C limit, daily maximum by site, table of hours above the limit |
+| 5. Pipeline health | Engineering | Last run, automatic daily runs, rows loaded, rows per backfill step, audit log |
 
 A PDF export of the report is in `powerbi/`.
 
@@ -116,7 +116,7 @@ marts.*  materialized views, one per dashboard need, exposed to Power BI as plai
 ## How WBGT is calculated
 
 1. Wet-bulb temperature from air temperature and relative humidity (Stull 2011), capped at air temperature.
-2. **WBGT = 0.7 × wet bulb + 0.3 × air temperature** (indoor/shade formula).
+2. **WBGT = 0.7 × wet bulb + 0.3 × air temperature** (indoor/shade formula, Lemke & Kjellstrom 2012).
 
 The shade formula ignores direct sun, so results are a **conservative lower bound** for workers in the sun. A simplified daytime formula is kept as a comparison column (`wbgt_day_c`); it was rejected as the main measure because it gives implausible values in Gulf humidity (up to 44.8 °C). Unit tests: `make test`.
 
@@ -132,7 +132,7 @@ The shade formula ignores direct sun, so results are a **conservative lower boun
 | `sql/warehouse/` | Core tables, dimensions, facts, marts |
 | `seeds/` | Heat-stress rules (2007, 2021) and risk levels |
 | `reference/` | Cited site list and official Qatar municipality boundaries |
-| `powerbi/` | Report (.pbix, PDF), theme, DAX measures, map file and the script that builds it |
+| `powerbi/` | Report (`qatar_heat_risk.pbix`), its PDF export, the municipality map file and the script that builds it |
 | `benchmark/` | Warehouse performance script and results |
 | `docs/` | Architecture diagram, screenshots |
 | `docker/airflow/` | Airflow image with Java, PySpark and the S3/JDBC jars |
@@ -151,7 +151,7 @@ The shade formula ignores direct sun, so results are a **conservative lower boun
 ## Limitations
 
 - **WBGT is estimated** from reanalysis weather, not measured on site, and the shade formula underestimates exposure in direct sun.
-- **Spatial resolution:** ERA5 reanalysis is a ~25–30 km grid, so a "site" is the value of its grid cell, not a point measurement.
+- **Spatial resolution:** the reanalysis grid is roughly 10–30 km, so a "site" is the value of its grid cell, not a point measurement.
 - **No validation against measured WBGT.** A Liljegren-model comparison is planned future work.
 - Municipality boundaries are the 2015 official set. Data-quality results are visible in Airflow, not yet written to the audit table.
 
@@ -162,3 +162,5 @@ The shade formula ignores direct sun, so results are a **conservative lower boun
 - Coordinates: Wikipedia, [Countries-States-Cities database](https://github.com/dr5hn/countries-states-cities-database) (ODbL), UN/LOCODE (Hamad Port). Each site's source is listed in `reference/site_selection.csv`.
 - Law: Qatar Ministerial Decision No. 17 of 2021 (via ILO); 2007 midday-break rule.
 - Stull, R. (2011). *Wet-bulb temperature from relative humidity and air temperature.* J. Appl. Meteor. Climatol. 50(11).
+- Lemke, B., & Kjellstrom, T. (2012). *Calculating workplace WBGT from meteorological data: A tool for climate change assessment.* Industrial Health 50(4).
+- Brimicombe, C., et al. (2023). *Wet bulb globe temperature: Indicating extreme heat risk on a global grid.* GeoHealth 7(2).
